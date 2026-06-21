@@ -17,8 +17,8 @@ When the Gateway is running, operational commands (`call`, `start`, `continue`, 
 ```bash
 openclaw voicecall setup    [--json]
 openclaw voicecall smoke    [-t <phone>] [--message <text>] [--mode <m>] [--yes] [--json]
-openclaw voicecall call     -m <text> [-t <phone>] [--mode <m>]
-openclaw voicecall start    --to <phone> [--message <text>] [--mode <m>]
+openclaw voicecall call     -m <text> [-t <phone>] [--brief <text>] [--mode <m>]
+openclaw voicecall start    --to <phone> [--message <text>] [--brief <text>] [--mode <m>]
 openclaw voicecall continue --call-id <id> --message <text>
 openclaw voicecall speak    --call-id <id> --message <text>
 openclaw voicecall dtmf     --call-id <id> --digits <digits>
@@ -87,12 +87,19 @@ Initiate an outbound voice call.
 | ---------------------- | -------- | ----------------- | -------------------------------------------------------------------------- |
 | `-m, --message <text>` | yes      | (none)            | Message to speak when the call connects.                                   |
 | `-t, --to <phone>`     | no       | config `toNumber` | E.164 phone number to call.                                                |
+| `--brief <text>`       | no       | (none)            | Private operational context for the realtime voice agent.                  |
 | `--mode <mode>`        | no       | `conversation`    | Call mode: `notify` (hang up after message) or `conversation` (stay open). |
 
 ```bash
-openclaw voicecall call --to "+15555550123" --message "Hello"
+openclaw voicecall call --to "+15555550123" --message "Hello" \
+  --brief "Book a table for two at 8pm and confirm the reservation details."
 openclaw voicecall call -m "Heads up" --mode notify
 ```
+
+`--brief` requires realtime voice and is available only in `conversation`
+mode. It is added to the per-call realtime provider instructions and
+agent-consult context, but it is not used as the spoken opening message or
+persisted in call history.
 
 ### `start`
 
@@ -102,6 +109,7 @@ Alias for `call` with a different default flag shape.
 | ------------------ | -------- | -------------- | ---------------------------------------- |
 | `--to <phone>`     | yes      | (none)         | Phone number to call.                    |
 | `--message <text>` | no       | (none)         | Message to speak when the call connects. |
+| `--brief <text>`   | no       | (none)         | Private realtime operational context.    |
 | `--mode <mode>`    | no       | `conversation` | Call mode: `notify` or `conversation`.   |
 
 ### `continue`

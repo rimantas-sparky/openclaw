@@ -30,6 +30,7 @@ type CallManagerTransientState = {
   transcriptWaiters: Map<CallId, TranscriptWaiter>;
   maxDurationTimers: Map<CallId, NodeJS.Timeout>;
   initialMessageInFlight: Set<CallId>;
+  privateBriefs?: Map<CallId, string>;
 };
 
 export type StreamSessionIssuer = (request: {

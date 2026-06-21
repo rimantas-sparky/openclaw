@@ -23,6 +23,7 @@ import {
 } from "./src/config.js";
 import type { CoreConfig } from "./src/core-bridge.js";
 import { createVoiceCallContinueOperationStore } from "./src/gateway-continue-operation.js";
+import { MAX_VOICE_CALL_BRIEF_CHARS } from "./src/realtime-call-brief.js";
 
 const VOICE_CALL_WRITE_METHOD_SCOPE = { scope: "operator.write" as const };
 const VOICE_CALL_READ_METHOD_SCOPE = { scope: "operator.read" as const };
@@ -179,6 +180,12 @@ const VoiceCallToolSchema = Type.Union([
     action: Type.Literal("initiate_call"),
     to: Type.Optional(Type.String({ description: "Call target" })),
     message: Type.String({ description: "Intro message" }),
+    brief: Type.Optional(
+      Type.String({
+        description: "Private per-call brief for the realtime voice agent",
+        maxLength: MAX_VOICE_CALL_BRIEF_CHARS,
+      }),
+    ),
     mode: Type.Optional(Type.Union([Type.Literal("notify"), Type.Literal("conversation")])),
     sessionKey: Type.Optional(Type.String({ description: "OpenClaw session key for the call" })),
     requesterSessionKey: Type.Optional(
@@ -214,6 +221,12 @@ const VoiceCallToolSchema = Type.Union([
     to: Type.Optional(Type.String({ description: "Call target" })),
     sid: Type.Optional(Type.String({ description: "Call SID" })),
     message: Type.Optional(Type.String({ description: "Optional intro message" })),
+    brief: Type.Optional(
+      Type.String({
+        description: "Private per-call brief for the realtime voice agent",
+        maxLength: MAX_VOICE_CALL_BRIEF_CHARS,
+      }),
+    ),
     sessionKey: Type.Optional(Type.String({ description: "OpenClaw session key for the call" })),
     requesterSessionKey: Type.Optional(
       Type.String({ description: "OpenClaw session key that initiated the call" }),
@@ -378,6 +391,7 @@ export default definePluginEntry({
       respond: GatewayRequestHandlerOptions["respond"];
       to: string;
       message?: string;
+      brief?: string;
       mode?: "notify" | "conversation";
       dtmfSequence?: string;
       sessionKey?: string;
@@ -385,6 +399,7 @@ export default definePluginEntry({
     }) => {
       const result = await params.rt.manager.initiateCall(params.to, params.sessionKey, {
         message: params.message,
+        brief: params.brief,
         mode: params.mode,
         dtmfSequence: params.dtmfSequence,
         ...(params.requesterSessionKey ? { requesterSessionKey: params.requesterSessionKey } : {}),
@@ -436,6 +451,7 @@ export default definePluginEntry({
       async ({ params, respond }: GatewayRequestHandlerOptions) => {
         try {
           const message = normalizeOptionalString(params?.message) ?? "";
+          const brief = normalizeOptionalString(params?.brief);
           if (!message) {
             respondError(respond, "message required", ErrorCodes.INVALID_REQUEST);
             return;
@@ -453,6 +469,7 @@ export default definePluginEntry({
             respond,
             to,
             message,
+            brief,
             mode,
             sessionKey: normalizeOptionalString(params?.sessionKey),
             requesterSessionKey: normalizeOptionalString(params?.requesterSessionKey),
@@ -645,6 +662,7 @@ export default definePluginEntry({
         try {
           const to = normalizeOptionalString(params?.to) ?? "";
           const message = normalizeOptionalString(params?.message) ?? "";
+          const brief = normalizeOptionalString(params?.brief);
           const dtmfSequence = normalizeOptionalString(params?.dtmfSequence);
           const sessionKey = normalizeOptionalString(params?.sessionKey);
           const requesterSessionKey = normalizeOptionalString(params?.requesterSessionKey);
@@ -660,6 +678,7 @@ export default definePluginEntry({
             respond,
             to,
             message: message || undefined,
+            brief,
             mode,
             dtmfSequence,
             sessionKey,
@@ -691,6 +710,7 @@ export default definePluginEntry({
             switch (rawParams.action) {
               case "initiate_call": {
                 const message = normalizeOptionalString(rawParams.message) ?? "";
+                const brief = normalizeOptionalString(rawParams.brief);
                 if (!message) {
                   throw new Error("message required");
                 }
@@ -700,6 +720,7 @@ export default definePluginEntry({
                 }
                 const result = await rt.manager.initiateCall(to, undefined, {
                   message,
+                  brief,
                   dtmfSequence: normalizeOptionalString(rawParams.dtmfSequence),
                   mode:
                     rawParams.mode === "notify" || rawParams.mode === "conversation"
@@ -790,6 +811,7 @@ export default definePluginEntry({
             {
               dtmfSequence: normalizeOptionalString(rawParams.dtmfSequence),
               message: normalizeOptionalString(rawParams.message),
+              brief: normalizeOptionalString(rawParams.brief),
               ...(normalizeOptionalString(rawParams.requesterSessionKey)
                 ? { requesterSessionKey: normalizeOptionalString(rawParams.requesterSessionKey) }
                 : {}),

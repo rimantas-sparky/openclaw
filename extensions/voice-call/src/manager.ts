@@ -95,6 +95,7 @@ export class CallManager {
   >();
   private maxDurationTimers = new Map<CallId, NodeJS.Timeout>();
   private initialMessageInFlight = new Set<CallId>();
+  private readonly privateBriefs = new Map<CallId, string>();
 
   /**
    * Carrier-side stream session issuer. Wired by the runtime when realtime is
@@ -359,6 +360,7 @@ export class CallManager {
       transcriptWaiters: this.transcriptWaiters,
       maxDurationTimers: this.maxDurationTimers,
       initialMessageInFlight: this.initialMessageInFlight,
+      privateBriefs: this.privateBriefs,
       onCallAnswered: (call) => {
         this.maybeSpeakInitialMessageOnAnswered(call);
       },
@@ -428,6 +430,10 @@ export class CallManager {
    */
   getCall(callId: CallId): CallRecord | undefined {
     return this.activeCalls.get(callId);
+  }
+
+  getPrivateBrief(callId: CallId): string | undefined {
+    return this.privateBriefs.get(callId);
   }
 
   /**

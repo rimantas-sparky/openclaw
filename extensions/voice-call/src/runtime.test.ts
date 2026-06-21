@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   validateProviderConfig: vi.fn(),
   managerInitialize: vi.fn(),
   managerGetCall: vi.fn(),
+  managerGetPrivateBrief: vi.fn(),
   webhookStart: vi.fn(),
   webhookStop: vi.fn(),
   webhookSetRealtimeHandler: vi.fn(),
@@ -54,6 +55,7 @@ vi.mock("./manager.js", () => ({
   CallManager: class {
     initialize = mocks.managerInitialize;
     getCall = mocks.managerGetCall;
+    getPrivateBrief = mocks.managerGetPrivateBrief;
   },
 }));
 
@@ -216,6 +218,7 @@ describe("createVoiceCallRuntime lifecycle", () => {
     mocks.validateProviderConfig.mockReturnValue({ valid: true, errors: [] });
     mocks.managerInitialize.mockResolvedValue(undefined);
     mocks.managerGetCall.mockReset();
+    mocks.managerGetPrivateBrief.mockReset();
     mocks.webhookStart.mockResolvedValue("http://127.0.0.1:3334/voice/webhook");
     mocks.webhookStop.mockResolvedValue(undefined);
     mocks.webhookSetRealtimeHandler.mockReset();
@@ -414,6 +417,9 @@ describe("createVoiceCallRuntime lifecycle", () => {
       metadata: { requesterSessionKey: "agent:main:discord:channel:general" },
       transcript: [{ speaker: "user", text: "Can you check shipment status?" }],
     });
+    mocks.managerGetPrivateBrief.mockReturnValue(
+      "Confirm the shipment status without disclosing account credentials.",
+    );
 
     await createVoiceCallRuntime({
       config,
@@ -461,6 +467,10 @@ describe("createVoiceCallRuntime lifecycle", () => {
       "memory_get",
     ]);
     expect(consultParams.extraSystemPrompt).toContain("one or two bounded read-only queries");
+    expect(consultParams.extraSystemPrompt).toContain("# Private per-call brief");
+    expect(consultParams.extraSystemPrompt).toContain(
+      "Confirm the shipment status without disclosing account credentials.",
+    );
     expect(consultParams.prompt).toContain("Caller: Can you check shipment status?");
     expect(consultParams.prompt).toContain("Caller: Also check the ETA.");
   });

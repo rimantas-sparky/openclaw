@@ -89,6 +89,7 @@ function makeHandler(
       processEvent: vi.fn(),
       getCall: vi.fn(),
       getCallByProviderCallId: vi.fn(),
+      getPrivateBrief: vi.fn(),
       ...deps?.manager,
     } as unknown as CallManager,
     {
@@ -290,6 +291,7 @@ describe("RealtimeCallHandler path routing", () => {
       manager: {
         processEvent,
         getCall,
+        getPrivateBrief: vi.fn(() => "Book a routine examination for Saturday morning."),
       },
       provider: {
         name: "telnyx",
@@ -319,6 +321,12 @@ describe("RealtimeCallHandler path routing", () => {
         await waitForRealtimeTest(() => {
           expect(createBridge).toHaveBeenCalled();
         });
+        const bridgeRequest = createBridge.mock.calls[0]?.[0];
+        expect(bridgeRequest?.instructions).toContain("Be helpful.");
+        expect(bridgeRequest?.instructions).toContain("# Private per-call brief");
+        expect(bridgeRequest?.instructions).toContain(
+          "Book a routine examination for Saturday morning.",
+        );
 
         const eventTypes = processEvent.mock.calls.map(
           ([event]) => (event as NormalizedEvent).type,

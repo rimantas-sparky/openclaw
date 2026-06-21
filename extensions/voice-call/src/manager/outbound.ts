@@ -6,6 +6,7 @@ import {
   resolveVoiceCallSessionKey,
   type CallMode,
 } from "../config.js";
+import { MAX_VOICE_CALL_BRIEF_CHARS } from "../realtime-call-brief.js";
 import { resolvePreferredTtsVoice } from "../tts-provider-voice.js";
 import {
   type EndReason,
@@ -34,6 +35,7 @@ type InitiateContext = Pick<
   | "providerCallIdMap"
   | "provider"
   | "config"
+  | "privateBriefs"
   | "storePath"
   | "webhookUrl"
   | "streamSessionIssuer"
@@ -140,8 +142,30 @@ export async function initiateCall(
     typeof options === "string" ? { message: options } : (options ?? {});
   const initialMessage = opts.message;
   const mode = opts.mode ?? ctx.config.outbound.defaultMode;
+  const brief = opts.brief?.trim();
   const dtmfSequence = opts.dtmfSequence;
   const requesterSessionKey = opts.requesterSessionKey?.trim();
+  if (brief && brief.length > MAX_VOICE_CALL_BRIEF_CHARS) {
+    return {
+      callId: "",
+      success: false,
+      error: `brief must be ${MAX_VOICE_CALL_BRIEF_CHARS} characters or fewer`,
+    };
+  }
+  if (brief && !ctx.config.realtime.enabled) {
+    return {
+      callId: "",
+      success: false,
+      error: "brief requires realtime voice",
+    };
+  }
+  if (brief && mode !== "conversation") {
+    return {
+      callId: "",
+      success: false,
+      error: "brief requires conversation mode",
+    };
+  }
   if (dtmfSequence) {
     const validationError = validateDtmfDigits(dtmfSequence);
     if (validationError) {
@@ -202,6 +226,9 @@ export async function initiateCall(
   };
 
   ctx.activeCalls.set(callId, callRecord);
+  if (brief) {
+    ctx.privateBriefs?.set(callId, brief);
+  }
   persistCallRecord(ctx.storePath, callRecord);
 
   try {

@@ -11,7 +11,7 @@ type CallLifecycleContext = Pick<
   CallManagerContext,
   "activeCalls" | "providerCallIdMap" | "storePath"
 > &
-  Partial<Pick<CallManagerContext, "transcriptWaiters" | "maxDurationTimers">>;
+  Partial<Pick<CallManagerContext, "transcriptWaiters" | "maxDurationTimers" | "privateBriefs">>;
 
 /** Remove a provider-call mapping only when it still points at this call. */
 function removeProviderCallMapping(
@@ -54,5 +54,6 @@ export function finalizeCall(params: {
   }
 
   ctx.activeCalls.delete(call.callId);
+  ctx.privateBriefs?.delete(call.callId);
   removeProviderCallMapping(ctx.providerCallIdMap, call);
 }

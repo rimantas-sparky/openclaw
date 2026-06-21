@@ -364,10 +364,12 @@ async function initiateCallAndPrintId(params: {
   runtime: VoiceCallRuntime;
   to: string;
   message?: string;
+  brief?: string;
   mode?: string;
 }) {
   const result = await params.runtime.manager.initiateCall(params.to, undefined, {
     message: params.message,
+    brief: params.brief,
     mode: resolveCallMode(params.mode),
   });
   if (!result.success) {
@@ -393,6 +395,7 @@ async function initiateCallViaGatewayOrRuntime(params: {
   method: "voicecall.initiate" | "voicecall.start";
   to?: string;
   message?: string;
+  brief?: string;
   mode?: string;
 }) {
   const mode = resolveCallMode(params.mode);
@@ -401,6 +404,7 @@ async function initiateCallViaGatewayOrRuntime(params: {
     {
       ...(params.to ? { to: params.to } : {}),
       ...(params.message ? { message: params.message } : {}),
+      ...(params.brief ? { brief: params.brief } : {}),
       ...(mode ? { mode } : {}),
     },
     {
@@ -421,6 +425,7 @@ async function initiateCallViaGatewayOrRuntime(params: {
     runtime: rt,
     to,
     message: params.message,
+    brief: params.brief,
     mode: params.mode,
   });
 }
@@ -546,6 +551,7 @@ export function registerVoiceCallCli(params: {
     .command("call")
     .description("Initiate an outbound voice call")
     .requiredOption("-m, --message <text>", "Message to speak when call connects")
+    .option("--brief <text>", "Private per-call brief for the realtime voice agent")
     .option(
       "-t, --to <phone>",
       "Phone number to call (E.164 format, uses config toNumber if not set)",
@@ -555,13 +561,14 @@ export function registerVoiceCallCli(params: {
       "Call mode: notify (hangup after message) or conversation (stay open)",
       "conversation",
     )
-    .action(async (options: { message: string; to?: string; mode?: string }) => {
+    .action(async (options: { message: string; brief?: string; to?: string; mode?: string }) => {
       await initiateCallViaGatewayOrRuntime({
         ensureRuntime,
         config,
         method: "voicecall.initiate",
         to: options.to,
         message: options.message,
+        brief: options.brief,
         mode: options.mode,
       });
     });
@@ -571,18 +578,20 @@ export function registerVoiceCallCli(params: {
     .description("Alias for voicecall call")
     .requiredOption("--to <phone>", "Phone number to call")
     .option("--message <text>", "Message to speak when call connects")
+    .option("--brief <text>", "Private per-call brief for the realtime voice agent")
     .option(
       "--mode <mode>",
       "Call mode: notify (hangup after message) or conversation (stay open)",
       "conversation",
     )
-    .action(async (options: { to: string; message?: string; mode?: string }) => {
+    .action(async (options: { to: string; message?: string; brief?: string; mode?: string }) => {
       await initiateCallViaGatewayOrRuntime({
         ensureRuntime,
         config,
         method: "voicecall.start",
         to: options.to,
         message: options.message,
+        brief: options.brief,
         mode: options.mode,
       });
     });

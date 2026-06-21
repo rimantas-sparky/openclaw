@@ -429,6 +429,7 @@ describe("voice-call plugin", () => {
     const respond = vi.fn();
     await handler?.({
       params: {
+        brief: "Privately arrange the appointment.",
         dtmfSequence: "ww123456#",
         message: "Hi",
         mode: "conversation",
@@ -437,6 +438,7 @@ describe("voice-call plugin", () => {
       respond,
     });
     expect(runtimeStub.manager["initiateCall"]).toHaveBeenCalledWith("+15550001234", undefined, {
+      brief: "Privately arrange the appointment.",
       dtmfSequence: "ww123456#",
       message: "Hi",
       mode: "conversation",

@@ -31,6 +31,7 @@ import WebSocket, { WebSocketServer } from "ws";
 import type { VoiceCallRealtimeConfig } from "../config.js";
 import type { CallManager } from "../manager.js";
 import type { VoiceCallProvider } from "../providers/base.js";
+import { appendVoiceCallBrief } from "../realtime-call-brief.js";
 import type { CallRecord, NormalizedEvent } from "../types.js";
 import type { WebhookResponsePayload } from "../webhook.types.js";
 import { RealtimeAudioPacer, RealtimeMulawSpeechStartDetector } from "./realtime-audio-pacer.js";
@@ -236,6 +237,7 @@ export type StreamSession = {
 
 type CallRegistration = {
   callId: string;
+  instructions?: string;
   initialGreetingInstructions?: string;
 };
 
@@ -551,7 +553,7 @@ export class RealtimeCallHandler {
       return null;
     }
 
-    const { callId, initialGreetingInstructions } = registration;
+    const { callId, instructions, initialGreetingInstructions } = registration;
     const callRecord = this.manager.getCallByProviderCallId(callSid);
     const talk: TalkSessionController = createTalkSessionController(
       {
@@ -654,7 +656,7 @@ export class RealtimeCallHandler {
       provider: this.realtimeProvider,
       cfg: this.coreConfig,
       providerConfig: this.providerConfig,
-      instructions: this.config.instructions,
+      instructions,
       tools: this.config.tools,
       initialGreetingInstructions,
       triggerGreetingOnReady: Boolean(initialGreetingInstructions),
@@ -1166,6 +1168,10 @@ export class RealtimeCallHandler {
     }
 
     const initialGreeting = this.extractInitialGreeting(callRecord);
+    const instructions = appendVoiceCallBrief(
+      this.config.instructions,
+      this.manager.getPrivateBrief(callRecord.callId),
+    );
     console.log(
       `[voice-call] Realtime call ${callRecord.callId} initial greeting ${initialGreeting ? "queued" : "absent"}`,
     );
@@ -1182,6 +1188,7 @@ export class RealtimeCallHandler {
 
     return {
       callId: callRecord.callId,
+      instructions,
       initialGreetingInstructions: buildGreetingInstructions(
         this.config.instructions,
         initialGreeting,

@@ -1,6 +1,7 @@
 // Voice Call tests cover outbound plugin behavior.
 import { MAX_TIMER_TIMEOUT_MS } from "openclaw/plugin-sdk/number-runtime";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MAX_VOICE_CALL_BRIEF_CHARS } from "../realtime-call-brief.js";
 
 const {
   addTranscriptEntryMock,
@@ -72,6 +73,7 @@ function createActiveCallContext(params: { hangupCall?: ReturnType<typeof vi.fn>
     storePath: "/tmp/voice-call.json",
     transcriptWaiters: new Map(),
     maxDurationTimers: new Map(),
+    privateBriefs: new Map([["call-1", "private context"]]),
   };
 
   return { call, ctx, hangupCall };
@@ -208,14 +210,17 @@ describe("voice-call outbound helpers", () => {
 
   it("initiates conversation calls with pre-connect DTMF TwiML", async () => {
     const initiateProviderCall = vi.fn(async () => ({ providerCallId: "provider-1" }));
+    const privateBriefs = new Map();
     const ctx = {
       activeCalls: new Map(),
       providerCallIdMap: new Map(),
+      privateBriefs,
       provider: { name: "twilio", initiateCall: initiateProviderCall },
       config: {
         maxConcurrentCalls: 3,
         outbound: { defaultMode: "conversation" },
         fromNumber: "+14155550100",
+        realtime: { enabled: true },
       },
       storePath: "/tmp/voice-call.json",
       webhookUrl: "https://example.com/webhook",
@@ -224,6 +229,7 @@ describe("voice-call outbound helpers", () => {
     const result = await initiateCall(ctx as never, "+14155550123", "session-1", {
       mode: "conversation",
       message: "hello meet",
+      brief: "Book a routine examination within the approved budget.",
       dtmfSequence: "ww123456#",
     });
 
@@ -248,7 +254,100 @@ describe("voice-call outbound helpers", () => {
       ctx.activeCalls.get(callId) as { metadata?: Record<string, unknown> } | undefined
     )?.metadata;
     expect(metadata?.initialMessage).toBe("hello meet");
+    expect(metadata).not.toHaveProperty("privateBrief");
+    expect(privateBriefs.get(callId)).toBe(
+      "Book a routine examination within the approved budget.",
+    );
     expect(metadata?.mode).toBe("conversation");
+  });
+
+  it("rejects private briefs outside conversation mode", async () => {
+    const initiateProviderCall = vi.fn(async () => ({ providerCallId: "provider-1" }));
+    const ctx = {
+      activeCalls: new Map(),
+      providerCallIdMap: new Map(),
+      provider: { name: "twilio", initiateCall: initiateProviderCall },
+      config: {
+        maxConcurrentCalls: 3,
+        outbound: { defaultMode: "notify" },
+        fromNumber: "+14155550100",
+        realtime: { enabled: true },
+      },
+      storePath: "/tmp/voice-call.json",
+      webhookUrl: "https://example.com/webhook",
+    };
+
+    await expect(
+      initiateCall(ctx as never, "+14155550123", "session-1", {
+        message: "hello",
+        brief: "Arrange an appointment.",
+      }),
+    ).resolves.toEqual({
+      callId: "",
+      success: false,
+      error: "brief requires conversation mode",
+    });
+
+    expect(initiateProviderCall).not.toHaveBeenCalled();
+  });
+
+  it("rejects private briefs when realtime voice is disabled", async () => {
+    const initiateProviderCall = vi.fn(async () => ({ providerCallId: "provider-1" }));
+    const ctx = {
+      activeCalls: new Map(),
+      providerCallIdMap: new Map(),
+      provider: { name: "twilio", initiateCall: initiateProviderCall },
+      config: {
+        maxConcurrentCalls: 3,
+        outbound: { defaultMode: "conversation" },
+        fromNumber: "+14155550100",
+        realtime: { enabled: false },
+      },
+      storePath: "/tmp/voice-call.json",
+      webhookUrl: "https://example.com/webhook",
+    };
+
+    await expect(
+      initiateCall(ctx as never, "+14155550123", "session-1", {
+        message: "hello",
+        brief: "Arrange an appointment.",
+      }),
+    ).resolves.toEqual({
+      callId: "",
+      success: false,
+      error: "brief requires realtime voice",
+    });
+
+    expect(initiateProviderCall).not.toHaveBeenCalled();
+  });
+
+  it("rejects oversized private briefs", async () => {
+    const initiateProviderCall = vi.fn(async () => ({ providerCallId: "provider-1" }));
+    const ctx = {
+      activeCalls: new Map(),
+      providerCallIdMap: new Map(),
+      provider: { name: "twilio", initiateCall: initiateProviderCall },
+      config: {
+        maxConcurrentCalls: 3,
+        outbound: { defaultMode: "conversation" },
+        fromNumber: "+14155550100",
+      },
+      storePath: "/tmp/voice-call.json",
+      webhookUrl: "https://example.com/webhook",
+    };
+
+    await expect(
+      initiateCall(ctx as never, "+14155550123", "session-1", {
+        message: "hello",
+        brief: "x".repeat(MAX_VOICE_CALL_BRIEF_CHARS + 1),
+      }),
+    ).resolves.toEqual({
+      callId: "",
+      success: false,
+      error: `brief must be ${MAX_VOICE_CALL_BRIEF_CHARS} characters or fewer`,
+    });
+
+    expect(initiateProviderCall).not.toHaveBeenCalled();
   });
 
   it("rejects DTMF sequences outside conversation mode", async () => {
@@ -509,6 +608,7 @@ describe("voice-call outbound helpers", () => {
     );
     expect(ctx.activeCalls.size).toBe(0);
     expect(ctx.providerCallIdMap.size).toBe(0);
+    expect(ctx.privateBriefs.size).toBe(0);
   });
 
   it("preserves timeout reasons when ending timed out calls", async () => {

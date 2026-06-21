@@ -23,6 +23,7 @@ import { CallManager } from "./manager.js";
 import type { VoiceCallProvider } from "./providers/base.js";
 import type { TwilioProvider } from "./providers/twilio.js";
 import { buildRealtimeVoiceInstructions } from "./realtime-agent-context.js";
+import { appendVoiceCallBrief } from "./realtime-call-brief.js";
 import { resolveRealtimeFastContextConsult } from "./realtime-fast-context.js";
 import { resolveVoiceResponseModel } from "./response-model.js";
 import { setVoiceCallStateRuntime, type VoiceCallStateRuntime } from "./runtime-state.js";
@@ -372,6 +373,7 @@ export async function createVoiceCallRuntime(params: {
             typeof call.metadata?.requesterSessionKey === "string"
               ? call.metadata.requesterSessionKey
               : undefined;
+          const privateBrief = manager.getPrivateBrief(callId);
           const fastContext = await resolveRealtimeFastContextConsult({
             cfg,
             agentId,
@@ -419,7 +421,10 @@ export async function createVoiceCallRuntime(params: {
             toolsAllow: resolveRealtimeVoiceAgentConsultToolsAllow(
               effectiveConfig.realtime.toolPolicy,
             ),
-            extraSystemPrompt: REALTIME_VOICE_CONSULT_SYSTEM_PROMPT,
+            extraSystemPrompt: appendVoiceCallBrief(
+              REALTIME_VOICE_CONSULT_SYSTEM_PROMPT,
+              privateBrief,
+            ),
           });
         },
       );
